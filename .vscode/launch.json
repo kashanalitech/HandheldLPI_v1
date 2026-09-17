@@ -1,0 +1,22 @@
+﻿{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "HandheldLPI_v1",
+            "request": "launch",
+            "type": "dart"
+        },
+        {
+            "name": "HandheldLPI_v1 (profile mode)",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "profile"
+        },
+        {
+            "name": "HandheldLPI_v1 (release mode)",
+            "request": "launch",
+            "type": "dart",
+            "flutterMode": "release"
+        }
+    ]
+}
