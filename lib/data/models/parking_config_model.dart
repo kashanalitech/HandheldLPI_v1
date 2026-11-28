@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:floor/floor.dart';
 import 'package:json_annotation/json_annotation.dart';
 
@@ -13,109 +14,101 @@ class ParkingConfigModel {
   final String? facility_name;
   final String? facility_desc;
 
-  // Use empty lists if the data is missing for levels, areas, or rows.
-  @TypeConverters([LevelListConverter])
-  final List<Level> levels;
-
-  @TypeConverters([AreaListConverter])
-  final List<Area> areas;
-
-  @TypeConverters([RowListConverter])
-  final List<RowData> rows;
+  @TypeConverters([LotListConverter])
+  final List<ParkingLot> lots;
 
   ParkingConfigModel({
     required this.facility_id,
     required this.facility_name,
     required this.facility_desc,
-    this.levels = const [],
-    this.areas = const [],
-    this.rows = const [],
+    this.lots = const [],
   });
 
-  factory ParkingConfigModel.fromJson(Map<String, dynamic> json) =>
-      _$ParkingConfigModelFromJson(json);
+  factory ParkingConfigModel.fromJson(Map<String, dynamic> json) {
+    final facilityId =
+        (json['facility_id'] ?? json['facilityId'] ?? json['id'])?.toString();
+    final facilityName =
+        (json['facility_name'] ?? json['facilityName'] ?? json['name'])
+            ?.toString();
+    final facilityDesc = (json['facility_desc'] ??
+            json['facilityDesc'] ??
+            json['description'] ??
+            json['desc'])
+        ?.toString();
+
+    dynamic rawLots =
+        json['lots'] ?? json['Lots'] ?? json['lot_list'] ?? json['lotList'];
+    if (rawLots is String && rawLots.isNotEmpty) {
+      try {
+        rawLots = jsonDecode(rawLots);
+      } catch (_) {}
+    }
+
+    List<ParkingLot> parsedLots = [];
+    if (rawLots is List) {
+      for (var item in rawLots) {
+        if (item is Map<String, dynamic>) {
+          parsedLots.add(ParkingLot.fromJson(item));
+        } else if (item is Map) {
+          parsedLots.add(ParkingLot.fromJson(Map<String, dynamic>.from(item)));
+        } else if (item != null) {
+          parsedLots.add(
+            ParkingLot(lot_id: item.toString(), lot_name: item.toString()),
+          );
+        }
+      }
+    }
+
+    // Map top-level Facility directly as an active Lot if nested sub-lots are empty
+    if (parsedLots.isEmpty && facilityId != null && facilityId.isNotEmpty) {
+      parsedLots.add(
+        ParkingLot(
+          lot_id: facilityId,
+          lot_name: facilityName ?? 'Lot',
+        ),
+      );
+    }
+
+    return ParkingConfigModel(
+      facility_id: facilityId,
+      facility_name: facilityName,
+      facility_desc: facilityDesc,
+      lots: parsedLots,
+    );
+  }
 
   Map<String, dynamic> toJson() => _$ParkingConfigModelToJson(this);
 }
 
 @JsonSerializable()
-class Level {
-  final String? level_id;
-  final String? level_name;
+class ParkingLot {
+  final String? lot_id;
+  final String? lot_name;
 
-  Level({
-    required this.level_id,
-    required this.level_name,
+  ParkingLot({
+    required this.lot_id,
+    required this.lot_name,
   });
 
-  factory Level.fromJson(Map<String, dynamic> json) => _$LevelFromJson(json);
+  factory ParkingLot.fromJson(Map<String, dynamic> json) {
+    final id = (json['lot_id'] ??
+            json['lotId'] ??
+            json['id'] ??
+            json['lot_code'] ??
+            json['code'])
+        ?.toString();
+    final name = (json['lot_name'] ??
+            json['lotName'] ??
+            json['name'] ??
+            json['lot_desc'] ??
+            json['description'] ??
+            id)
+        ?.toString();
+    return ParkingLot(
+      lot_id: id,
+      lot_name: name,
+    );
+  }
 
-  Map<String, dynamic> toJson() => _$LevelToJson(this);
-}
-
-@JsonSerializable()
-class Area {
-  final String? area_id;
-  final String? area_name;
-  final String? level_id;
-
-  Area({
-    required this.area_id,
-    required this.area_name,
-    required this.level_id,
-  });
-
-  factory Area.fromJson(Map<String, dynamic> json) => _$AreaFromJson(json);
-
-  Map<String, dynamic> toJson() => _$AreaToJson(this);
-}
-
-@JsonSerializable()
-class RowData {
-  final String? row_id;
-  final String? row_name;
-  final String? level_id;
-  final String? area_id;
-  final String? next_row_direction;
-  final String? next_row_id;
-  final bool? start;
-  final bool? finish;
-
-  @TypeConverters([SideConverter])
-  final Side? left_side;
-  @TypeConverters([SideConverter])
-  final Side? right_side;
-
-  RowData({
-    this.row_id,
-    this.row_name,
-    this.level_id,
-    this.area_id,
-    this.next_row_direction,
-    this.next_row_id,
-    this.start,
-    this.finish,
-    this.left_side,
-    this.right_side,
-  });
-
-  factory RowData.fromJson(Map<String, dynamic> json) =>
-      _$RowDataFromJson(json);
-
-  Map<String, dynamic> toJson() => _$RowDataToJson(this);
-}
-
-@JsonSerializable()
-class Side {
-  final String? side_name;
-  final String? side_id;
-
-  Side({
-    required this.side_name,
-    required this.side_id,
-  });
-
-  factory Side.fromJson(Map<String, dynamic> json) => _$SideFromJson(json);
-
-  Map<String, dynamic> toJson() => _$SideToJson(this);
+  Map<String, dynamic> toJson() => _$ParkingLotToJson(this);
 }

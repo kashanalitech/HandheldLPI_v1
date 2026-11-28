@@ -1,29 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:hlpi/presentation/service/InactivityService.dart';
 import 'package:hlpi/presentation/screens/facility_screen.dart';
 import 'package:hlpi/presentation/screens/login_screen.dart';
 import 'package:hlpi/router/app_routes.dart';
 
+import 'core/config/api_config.dart';
 import 'data/database/shared_preference/UserPreference.dart';
 import 'data/networking/api_service.dart';
 import 'di/get_it.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await dotenv.load(fileName: ".env");
+  debugPrint('[ApiConfig] Plate Recognizer URL: ${ApiConfig.plateRecognizerUrl}');
 
-  // Lock orientation to landscape mode
+  // Lock orientation strictly to portrait mode
   await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
+    DeviceOrientation.portraitUp,
+    DeviceOrientation.portraitDown,
   ]);
 
   await DependencyInjection.init();
 
   bool? isLoggedIn = await UserPreference.getBool(UserPreference.keyIsLoggedIn);
-  ApiService.baseUrl =
-      await UserPreference.getString(UserPreference.keyBaseUrl) ?? "";
+  String? savedBaseUrl =
+      await UserPreference.getString(UserPreference.keyBaseUrl);
+  if (savedBaseUrl == null ||
+      savedBaseUrl.isEmpty ||
+      savedBaseUrl.contains('api.izcloud.com')) {
+    savedBaseUrl = ApiConfig.baseUrl.isNotEmpty &&
+            !ApiConfig.baseUrl.contains('api.izcloud.com')
+        ? ApiConfig.baseUrl
+        // : "http://mobile.test.iz-cloud.com:40301";
+        : "https://devinventory.iz-cloud.com:39443";
+    await UserPreference.saveString(UserPreference.keyBaseUrl, savedBaseUrl);
+  }
+  ApiService.baseUrl = savedBaseUrl;
 
   String initialRoute = isLoggedIn == true ? FacilityScreen.id : LoginScreen.id;
 

@@ -84,7 +84,7 @@ class _$AppDatabase extends AppDatabase {
     Callback? callback,
   ]) async {
     final databaseOptions = sqflite.OpenDatabaseOptions(
-      version: 2,
+      version: 3,
       onConfigure: (database) async {
         await database.execute('PRAGMA foreign_keys = ON');
         await callback?.onConfigure?.call(database);
@@ -102,9 +102,9 @@ class _$AppDatabase extends AppDatabase {
         await database.execute(
             'CREATE TABLE IF NOT EXISTS `users` (`id` INTEGER PRIMARY KEY AUTOINCREMENT, `username` TEXT NOT NULL, `accessToken` TEXT NOT NULL)');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `parking_config` (`facility_id` TEXT, `facility_name` TEXT, `facility_desc` TEXT, `levels` TEXT NOT NULL, `areas` TEXT NOT NULL, `rows` TEXT NOT NULL, PRIMARY KEY (`facility_id`))');
+            'CREATE TABLE IF NOT EXISTS `parking_config` (`facility_id` TEXT, `facility_name` TEXT, `facility_desc` TEXT, `lots` TEXT NOT NULL, PRIMARY KEY (`facility_id`))');
         await database.execute(
-            'CREATE TABLE IF NOT EXISTS `scan_object` (`id` TEXT, `scanGuid` TEXT, `startTimestamp` TEXT, `endTimestamp` TEXT, `facilityId` TEXT, `levelId` TEXT, `areaId` TEXT, `rowId` TEXT, `scanFinished` INTEGER, `facilityName` TEXT, `rowName` TEXT, `levelName` TEXT, `areaName` TEXT, `vehiclesData` TEXT NOT NULL, PRIMARY KEY (`id`))');
+            'CREATE TABLE IF NOT EXISTS `scan_object` (`id` TEXT, `scanGuid` TEXT, `startTimestamp` TEXT, `endTimestamp` TEXT, `facilityId` TEXT, `lotId` TEXT, `lotName` TEXT, `scanFinished` INTEGER, `facilityName` TEXT, `vehiclesData` TEXT NOT NULL, PRIMARY KEY (`id`))');
 
         await callback?.onCreate?.call(database, version);
       },
@@ -182,9 +182,7 @@ class _$ParkingDao extends ParkingDao {
                   'facility_id': item.facility_id,
                   'facility_name': item.facility_name,
                   'facility_desc': item.facility_desc,
-                  'levels': _levelListConverter.encode(item.levels),
-                  'areas': _areaListConverter.encode(item.areas),
-                  'rows': _rowListConverter.encode(item.rows)
+                  'lots': _lotListConverter.encode(item.lots)
                 });
 
   final sqflite.DatabaseExecutor database;
@@ -203,9 +201,7 @@ class _$ParkingDao extends ParkingDao {
             facility_id: row['facility_id'] as String?,
             facility_name: row['facility_name'] as String?,
             facility_desc: row['facility_desc'] as String?,
-            levels: _levelListConverter.decode(row['levels'] as String),
-            areas: _areaListConverter.decode(row['areas'] as String),
-            rows: _rowListConverter.decode(row['rows'] as String)));
+            lots: _lotListConverter.decode(row['lots'] as String)));
   }
 
   @override
@@ -217,9 +213,7 @@ class _$ParkingDao extends ParkingDao {
             facility_id: row['facility_id'] as String?,
             facility_name: row['facility_name'] as String?,
             facility_desc: row['facility_desc'] as String?,
-            levels: _levelListConverter.decode(row['levels'] as String),
-            areas: _areaListConverter.decode(row['areas'] as String),
-            rows: _rowListConverter.decode(row['rows'] as String)),
+            lots: _lotListConverter.decode(row['lots'] as String)),
         arguments: [facilityId]);
   }
 
@@ -262,16 +256,12 @@ class _$ScanObjectDao extends ScanObjectDao {
                   'startTimestamp': item.startTimestamp,
                   'endTimestamp': item.endTimestamp,
                   'facilityId': item.facilityId,
-                  'levelId': item.levelId,
-                  'areaId': item.areaId,
-                  'rowId': item.rowId,
+                  'lotId': item.lotId,
+                  'lotName': item.lotName,
                   'scanFinished': item.scanFinished == null
                       ? null
                       : (item.scanFinished! ? 1 : 0),
                   'facilityName': item.facilityName,
-                  'rowName': item.rowName,
-                  'levelName': item.levelName,
-                  'areaName': item.areaName,
                   'vehiclesData':
                       _vehiclesDataConverter.encode(item.vehiclesData)
                 }),
@@ -285,16 +275,12 @@ class _$ScanObjectDao extends ScanObjectDao {
                   'startTimestamp': item.startTimestamp,
                   'endTimestamp': item.endTimestamp,
                   'facilityId': item.facilityId,
-                  'levelId': item.levelId,
-                  'areaId': item.areaId,
-                  'rowId': item.rowId,
+                  'lotId': item.lotId,
+                  'lotName': item.lotName,
                   'scanFinished': item.scanFinished == null
                       ? null
                       : (item.scanFinished! ? 1 : 0),
                   'facilityName': item.facilityName,
-                  'rowName': item.rowName,
-                  'levelName': item.levelName,
-                  'areaName': item.areaName,
                   'vehiclesData':
                       _vehiclesDataConverter.encode(item.vehiclesData)
                 }),
@@ -308,16 +294,12 @@ class _$ScanObjectDao extends ScanObjectDao {
                   'startTimestamp': item.startTimestamp,
                   'endTimestamp': item.endTimestamp,
                   'facilityId': item.facilityId,
-                  'levelId': item.levelId,
-                  'areaId': item.areaId,
-                  'rowId': item.rowId,
+                  'lotId': item.lotId,
+                  'lotName': item.lotName,
                   'scanFinished': item.scanFinished == null
                       ? null
                       : (item.scanFinished! ? 1 : 0),
                   'facilityName': item.facilityName,
-                  'rowName': item.rowName,
-                  'levelName': item.levelName,
-                  'areaName': item.areaName,
                   'vehiclesData':
                       _vehiclesDataConverter.encode(item.vehiclesData)
                 });
@@ -343,16 +325,12 @@ class _$ScanObjectDao extends ScanObjectDao {
             startTimestamp: row['startTimestamp'] as String?,
             endTimestamp: row['endTimestamp'] as String?,
             facilityId: row['facilityId'] as String?,
-            levelId: row['levelId'] as String?,
-            areaId: row['areaId'] as String?,
-            rowId: row['rowId'] as String?,
+            lotId: row['lotId'] as String?,
+            lotName: row['lotName'] as String?,
             scanFinished: row['scanFinished'] == null
                 ? null
                 : (row['scanFinished'] as int) != 0,
             facilityName: row['facilityName'] as String?,
-            rowName: row['rowName'] as String?,
-            levelName: row['levelName'] as String?,
-            areaName: row['areaName'] as String?,
             vehiclesData:
                 _vehiclesDataConverter.decode(row['vehiclesData'] as String)));
   }
@@ -366,16 +344,12 @@ class _$ScanObjectDao extends ScanObjectDao {
             startTimestamp: row['startTimestamp'] as String?,
             endTimestamp: row['endTimestamp'] as String?,
             facilityId: row['facilityId'] as String?,
-            levelId: row['levelId'] as String?,
-            areaId: row['areaId'] as String?,
-            rowId: row['rowId'] as String?,
+            lotId: row['lotId'] as String?,
+            lotName: row['lotName'] as String?,
             scanFinished: row['scanFinished'] == null
                 ? null
                 : (row['scanFinished'] as int) != 0,
             facilityName: row['facilityName'] as String?,
-            rowName: row['rowName'] as String?,
-            levelName: row['levelName'] as String?,
-            areaName: row['areaName'] as String?,
             vehiclesData:
                 _vehiclesDataConverter.decode(row['vehiclesData'] as String)),
         arguments: [scanGuid]);
@@ -404,7 +378,5 @@ class _$ScanObjectDao extends ScanObjectDao {
 }
 
 // ignore_for_file: unused_element
-final _levelListConverter = LevelListConverter();
-final _areaListConverter = AreaListConverter();
-final _rowListConverter = RowListConverter();
+final _lotListConverter = LotListConverter();
 final _vehiclesDataConverter = VehiclesDataConverter();

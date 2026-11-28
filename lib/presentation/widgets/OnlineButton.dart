@@ -61,24 +61,25 @@ class _OnlineButtonState extends State<OnlineButton> {
   Widget build(BuildContext context) {
     return Container(
       padding: widget.padding ??
-          const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            height: 10,
-            width: 10,
+            height: 8,
+            width: 8,
             decoration: BoxDecoration(
                 color: isOnline ? Colors.green : Colors.red,
                 shape: BoxShape.circle),
           ),
-          SizedBox(
-            width: 5,
+          const SizedBox(
+            width: 4,
           ),
           Text(
             isOnline ? 'Online' : 'Offline',
             style: const TextStyle(
-                color: Colors.black, fontWeight: FontWeight.bold, fontSize: 17),
+                color: Colors.black, fontWeight: FontWeight.bold, fontSize: 13),
           ),
         ],
       ),

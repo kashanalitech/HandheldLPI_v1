@@ -84,89 +84,74 @@ class _TitleBarState extends State<TitleBar>
   @override
   Widget build(BuildContext context) {
     return Container(
-        height: 60,
+        height: 56,
         width: Helper.getWidth(context),
-        padding: EdgeInsets.symmetric(horizontal: 30),
-        child: Stack(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
           children: [
-            Center(
-              child: Row(
-                children: [
-                  Obx(() {
-                    return GestureDetector(
-                      onTap: _handleTap,
-                      child: AnimatedSwitcher(
-                        duration: Duration(milliseconds: 300),
-                        child: facilityController.isLoading.value
-                            ? RotationTransition(
-                                turns: _controller,
-                                child: Image.asset(
-                                  'assets/images/ic_refresh.png',
-                                  // key: ValueKey('loading'),
-                                  // Ensure proper animation switching
-                                  width: 30,
-                                  height: 30,
-                                ),
-                              )
-                            : Image.asset(
-                                'assets/images/ic_refresh.png',
-                                // key: ValueKey('icon'),
-                                width: 30,
-                                height: 30,
-                              ),
-                      ),
-                    );
-                  }),
-                  Spacer(),
-                  OnlineButton(),
-                  SizedBox(
-                    width: 10,
-                  ),
-                  Container(
-                    // padding: EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                        // color: Colors.grey.shade200,
+            // Refresh button (left)
+            Obx(() {
+              return GestureDetector(
+                onTap: _handleTap,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: facilityController.isLoading.value
+                      ? RotationTransition(
+                          turns: _controller,
+                          child: Image.asset(
+                            'assets/images/ic_refresh.png',
+                            width: 26,
+                            height: 26,
+                          ),
+                        )
+                      : Image.asset(
+                          'assets/images/ic_refresh.png',
+                          width: 26,
+                          height: 26,
                         ),
-                    child: InkWell(
-                        onTap: () {
-                          PackageInfo.fromPlatform().then((onValue) {
-                            showAboutDialog(
-                                context, "HandHeld Version ${onValue.version}");
-                          });
-                        },
-                        child:
-                            // facilityController.isLoading.value == true
-                            //     ? CircularProgressIndicator()
-                            //     :
-                            Image.asset(
-                          'assets/images/ic_info.png',
-                          width: 22,
-                          height: 22,
-                        )),
-                  ),
-                  SizedBox(
-                    width: 10,
-                  ),
-                  InkWell(
-                      onTap: () {
-                        showLogoutDialog(context);
-                      },
-                      child:
-                          // facilityController.isLoading.value == true
-                          //     ? CircularProgressIndicator()
-                          //     :
-                          Image.asset(
-                        'assets/images/ic_logout.png',
-                        width: 25,
-                        height: 25,
-                      )),
-                ],
-              ),
-            ),
-            Center(
+                ),
+              );
+            }),
+            const SizedBox(width: 8),
+
+            // Title (centered, flexible)
+            Expanded(
               child: Text(
                 widget.text,
+                textAlign: TextAlign.center,
                 style: CustomTextStyle.large(context),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 4),
+
+            // Right action icons
+            OnlineButton(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            ),
+            const SizedBox(width: 4),
+            InkWell(
+              onTap: () {
+                PackageInfo.fromPlatform().then((onValue) {
+                  showAboutDialog(
+                      context, "HandHeld Version ${onValue.version}");
+                });
+              },
+              child: Image.asset(
+                'assets/images/ic_info.png',
+                width: 22,
+                height: 22,
+              ),
+            ),
+            const SizedBox(width: 8),
+            InkWell(
+              onTap: () {
+                showLogoutDialog(context);
+              },
+              child: Image.asset(
+                'assets/images/ic_logout.png',
+                width: 22,
+                height: 22,
               ),
             ),
           ],

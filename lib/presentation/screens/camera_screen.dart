@@ -5,10 +5,8 @@ import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:hlpi/theme/colors.dart';
-import 'package:image/image.dart' as img;
 import 'package:uuid/uuid.dart';
-import '../../core/Helper.dart';
-import '../../data/models/parking_config_model.dart';
+import '../../core/utils/image_crop_util.dart';
 import '../../data/models/scan_object.dart';
 import '../controllers/FacilityController.dart';
 
@@ -16,7 +14,6 @@ class CameraScreen extends StatefulWidget {
   static const String id = 'CameraScreen';
   final String? rowId;
   final String? currentRow;
-  final RowData? row;
   final int? index;
   final bool? isEdit;
   final List<Map<String, dynamic>>? rowList;
@@ -25,7 +22,6 @@ class CameraScreen extends StatefulWidget {
       {super.key,
       this.rowId,
       this.currentRow,
-      this.row,
       this.index,
       this.isEdit = false,
       this.rowList});
@@ -52,6 +48,10 @@ class CameraScreenState extends State<CameraScreen> {
   @override
   void initState() {
     super.initState();
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.portraitUp,
+      DeviceOrientation.portraitDown,
+    ]);
     _initializeCamera();
   }
 
@@ -100,75 +100,21 @@ class CameraScreenState extends State<CameraScreen> {
   }
 
   Future<File?> _cropImage(XFile image) async {
-    try {
-      final imgFile = File(image.path);
-      final imageBytes = await imgFile.readAsBytes();
-      final imageDecoded = img.decodeImage(imageBytes);
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    final responsiveContainerWidth = screenWidth * 0.75;
+    final responsiveContainerHeight = responsiveContainerWidth * 0.45;
+    final relWidth = (0.75).clamp(0.0, 1.0);
+    final relHeight =
+        (responsiveContainerHeight / screenHeight).clamp(0.0, 1.0);
+    final relX = ((1.0 - relWidth) / 2).clamp(0.0, 1.0);
+    final relY = ((1.0 - relHeight) / 2).clamp(0.0, 1.0);
 
-      if (imageDecoded == null) {
-        throw Exception('Failed to decode image');
-      }
-
-      // Define the container dimensions and margins as percentages
-      double containerWidthPercent = 0.2; // 50% of screen width
-      double containerHeightPercent = 0.30; // 30% of screen height
-      double containerBottomMarginPercent = 0.06; // 6% of screen height
-      double upwardOffsetPercent = 0.29; // 29% of screen height
-      // double upwardOffsetPercent = 0.10; // 10% of screen height
-      double widthPaddingPercent = 0.20; // 20% of screen width
-
-      // Calculate the image dimensions
-      final imageWidth = imageDecoded.width.toDouble();
-      final imageHeight = imageDecoded.height.toDouble();
-
-      // Convert percentage to actual pixels based on image size
-      final containerWidthPx = imageWidth * containerWidthPercent;
-      final containerHeightPx = imageHeight * containerHeightPercent;
-      final upwardOffsetPx = imageHeight * upwardOffsetPercent;
-      final widthPaddingPx = imageWidth * widthPaddingPercent;
-
-      // Calculate the position and size of the container in the image
-      final containerRect = Rect.fromLTWH(
-        (imageWidth - containerWidthPx - widthPaddingPx) / 2,
-        // Center horizontally with extra padding
-        imageHeight -
-            containerHeightPx -
-            (imageHeight * containerBottomMarginPercent) -
-            upwardOffsetPx,
-        containerWidthPx + widthPaddingPx,
-        containerHeightPx,
-      );
-
-      // Ensure the crop area is within the image bounds
-      final x = containerRect.left < 0 ? 0 : containerRect.left.toInt();
-      final y = containerRect.top < 0 ? 0 : containerRect.top.toInt();
-      final width = (containerRect.width > imageWidth - x)
-          ? (imageWidth - x).toInt()
-          : containerRect.width.toInt();
-      final height = (containerRect.height > imageHeight - y)
-          ? (imageHeight - y).toInt()
-          : containerRect.height.toInt();
-
-      // Crop the image
-      var croppedImage = img.copyCrop(
-        imageDecoded,
-        x: x,
-        y: y,
-        width: width,
-        height: height,
-      );
-
-      licensePlateCoordinates =
-          LicensePlateCoordinates(x: x, y: y, width: width, height: height);
-
-      final croppedImageFile = File('${image.path}_cropped.jpg');
-      await croppedImageFile.writeAsBytes(img.encodeJpg(croppedImage));
-
-      return croppedImageFile;
-    } catch (e) {
-      print("Error cropping image: $e");
-      return null;
-    }
+    return await ImageCropUtil.cropImageByRelativeRect(
+      imageFile: File(image.path),
+      relativeRect: Rect.fromLTWH(relX, relY, relWidth, relHeight),
+      previewSize: Size(screenWidth, screenHeight),
+    );
   }
 
   void checkDisplayText() {
@@ -222,25 +168,21 @@ class CameraScreenState extends State<CameraScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final screenHeight = MediaQuery.of(context).size.height;
 
-    // Define responsive sizes based on screen dimensions
-    final responsiveContainerWidth = screenWidth * 0.35; // 35% of screen width
-    // final responsiveContainerHeight = screenHeight * 0.10; // 10% of screen height
-    final responsiveContainerHeight =
-        screenHeight * 0.30; // 30% of screen height
+    // Portrait bounding frame sizing (matches standard plate aspect ratio ~2.2:1)
+    final responsiveContainerWidth = screenWidth * 0.75;
+    final responsiveContainerHeight = responsiveContainerWidth * 0.45;
     final responsiveContainerBottomMargin =
-        screenHeight * 0.35; // 3.5% of screen height
-    // final responsiveContainerBottomMargin = screenHeight * 0.2; // 2% of screen height
-    final responsiveButtonWidth = screenWidth * 0.4; // 40% of screen width
-    final responsiveButtonHeight = screenHeight * 0.12; // 12% of screen height
+        (screenHeight - responsiveContainerHeight) / 2;
 
     if (_cameraController == null || !_cameraController!.value.isInitialized) {
-      return Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+      return const Scaffold(
+        backgroundColor: Colors.black,
+        body: Center(child: CircularProgressIndicator(color: Colors.white)),
       );
     }
-    // bool shouldGlow = !isFrameShow && licensePlate.isEmpty;
 
     return Scaffold(
+      backgroundColor: Colors.black,
       body: Stack(children: [
         capturedImage == null
             ? Positioned.fill(
@@ -255,314 +197,305 @@ class CameraScreenState extends State<CameraScreen> {
             capturedImage == null &&
             showText() == 'Add Manually')
           Positioned(
-            // bottom: containerBottomMargin + Helper.getHeight(context) * 0.2,
             bottom: responsiveContainerBottomMargin,
-            // left: (MediaQuery.of(context).size.width - containerWidth) / 2.3,
             left: (screenWidth - responsiveContainerWidth) / 2,
-            // width: containerWidth + Helper.getWidth(context) * 0.1,
             width: responsiveContainerWidth,
-            // height: containerHeight,
             height: responsiveContainerHeight,
-
             child: Container(
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.red, width: 3),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: const Center(
                 child: Text(
                   'PLATE HERE',
                   style: TextStyle(
-                    color: Colors.red, fontSize: 15, // Remove underline
+                    color: Colors.red,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.5,
                   ),
                 ),
               ),
             ),
           ),
-        Positioned(
-            bottom: 20,
-            left: 20,
-            right: 20,
-            child: Container(
-              width: screenWidth,
-              child: Row(
-                // mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  ElevatedButton(
-                    onPressed: () async {
-                      bool? result =
-                          await _showDialog(widget.currentRow!, widget.row!);
-                      if (result == true) {
-                        setState(() {
-                          isShowButton = true; // Update the UI based on result
-                          // isFrameShow = false;
-                        });
-                      } else {
-                        setState(() {
-                          isShowButton = false; // Update the UI based on result
-                        });
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 12, horizontal: 25),
-                      child: Text(
-                        showText(),
-                        style: TextStyle(
-                            fontSize: 20,
-                            color: showText() == 'Add Manually'
-                                ? blue
-                                : Colors.red),
-                      ),
-                    ),
-                  ),
-                  Spacer(),
-                  ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      onPressed: capturedImage == null
-                          ? _captureAndDetectLicensePlate
-                          : _resetCamera,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 12, horizontal: 25),
-                        child: Text(
-                          "Capture",
-                          style: TextStyle(fontSize: 20, color: blue),
-                        ),
-                      )),
-                  if (capturedImage != null || isShowButton)
-                    Padding(
-                      padding: EdgeInsets.only(left: 10),
-                      child: ElevatedButton(
-                          onPressed: () {
-                            String id = const Uuid().v4();
-
-                            bool isImage = capturedImage != null;
-                            // Get the license plate and format it
-                            String licensePlate = facilityController
-                                .controllerLPN.text
-                                .trim()
-                                .toUpperCase();
-                            if (!isFrameShow && licensePlate.isEmpty) {
-                              Get.snackbar(
-                                backgroundColor: Colors.white,
-                                'Missing Information',
-                                'Please add LP No and State',
-                              );
-                              return;
-                            }
-                            // Ensure a valid license plate or image is provided
-                            if (licensePlate.isEmpty && !isImage) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        "Please enter a license plate or capture an image.")),
-                              );
-                              return;
-                            }
-                            if (widget.isEdit == true) {
-                              try {
-                                setState(() {
-                                  if (licensePlate != '' &&
-                                      myCapturedImage?.path == null) {
-                                    widget.rowList![widget.index!]
-                                        ["vehicle-data-plate"] = licensePlate;
-                                    widget.rowList![widget.index!]["state"] =
-                                        facilityController.selectedState;
-                                  } else if (myCapturedImage?.path != null &&
-                                      licensePlate == '') {
-                                    widget.rowList![widget.index!]
-                                            ["full-vehicle-image"] =
-                                        myCapturedImage?.path;
-                                    widget.rowList![widget.index!]
-                                            ["vehicle-data-cropImage"] =
-                                        isFrameShow
-                                            ? croppedImageFile?.path
-                                            : '';
-                                    widget.rowList![widget.index!]["isFrame"] =
-                                        isFrameShow;
-                                  } else {
-                                    widget.rowList![widget.index!]
-                                        ["vehicle-data-plate"] = licensePlate;
-                                    widget.rowList![widget.index!]["state"] =
-                                        facilityController.selectedState;
-                                    widget.rowList![widget.index!]
-                                            ["full-vehicle-image"] =
-                                        myCapturedImage?.path;
-                                    widget.rowList![widget.index!]
-                                            ["vehicle-data-cropImage"] =
-                                        isFrameShow
-                                            ? croppedImageFile?.path
-                                            : '';
-                                    widget.rowList![widget.index!]["isFrame"] =
-                                        isFrameShow;
-                                  }
-                                });
-                                if (myCapturedImage?.path != null &&
-                                    licensePlate == '') {
-                                  facilityController.saveUpdatedRowData(
-                                      vehicleImage: myCapturedImage?.path,
-                                      vehicleCroppedImage:
-                                          croppedImageFile?.path,
-                                      id: widget.rowId);
-                                } else if (licensePlate != '' &&
-                                    myCapturedImage?.path == null) {
-                                  facilityController.saveUpdatedRowData(
-                                      plateNumber: licensePlate,
-                                      state: facilityController.selectedState,
-                                      id: widget.rowId);
-                                } else {
-                                  facilityController.saveUpdatedRowData(
-                                      vehicleImage: myCapturedImage?.path,
-                                      plateNumber: licensePlate,
-                                      state: facilityController.selectedState,
-                                      vehicleCroppedImage:
-                                          croppedImageFile?.path,
-                                      id: widget.rowId);
-                                }
-
-                                Navigator.pop(context);
-                                setState(() {});
-                              } catch (e, stackTrace) {
-                                debugPrint(
-                                    "Error: $e\nStackTrace: $stackTrace");
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text(
-                                          "Something went wrong. Please try again.")),
-                                );
-                              }
-                            } else {
-                              try {
-                                Map<String, dynamic> vehicleData = {
-                                  "vehicle-data-plate": licensePlate,
-                                  "id": id,
-                                  "isImage": isImage,
-                                  "state": licensePlate.isEmpty
-                                      ? ""
-                                      : facilityController.selectedState,
-                                  "full-vehicle-image": isImage
-                                      ? myCapturedImage?.path ?? ''
-                                      : '',
-                                  "vehicle-data-cropImage": isImage
-                                      ? croppedImageFile?.path ?? ''
-                                      : '',
-                                  "isFrame": isFrameShow,
-                                };
-
-                                // Assign data to correct row
-                                if (widget.currentRow == "Row A") {
-                                  facilityController.rowA.add(vehicleData);
-                                  facilityController.sideId =
-                                      widget.row?.right_side?.side_id ?? '';
-                                  facilityController.sideName =
-                                      widget.row?.right_side?.side_name ?? '';
-                                } else {
-                                  facilityController.rowB.add(vehicleData);
-                                  facilityController.sideId =
-                                      widget.row?.left_side?.side_id ?? '';
-                                  facilityController.sideName =
-                                      widget.row?.left_side?.side_name ?? '';
-                                }
-
-                                // Create vehicle data record
-                                facilityController.createVehicleData(
-                                  sideId: facilityController.sideId,
-                                  sideName: facilityController.sideName,
-                                  plateImage: isImage && isFrameShow
-                                      ? croppedImageFile?.path ?? ''
-                                      : '',
-                                  plateNumber: licensePlate,
-                                  vehicleImage: isImage
-                                      ? myCapturedImage?.path ?? ''
-                                      : '',
-                                  state: licensePlate.isNotEmpty
-                                      ? facilityController.selectedState
-                                      : "",
-                                  licensePlateCoordinates:
-                                      isImage && isFrameShow
-                                          ? licensePlateCoordinates
-                                          : null,
-                                  timeStamp:
-                                      DateTime.now().toUtc().toIso8601String(),
-                                  id: id,
-                                );
-
-                                Navigator.pop(context);
-                              } catch (e, stackTrace) {
-                                debugPrint(
-                                    "Error: $e\nStackTrace: $stackTrace");
-
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text(
-                                          "Something went wrong. Please try again.")),
-                                );
-                              }
-                            }
-                            isShowButton = false;
-                          },
-                          style: ElevatedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 12, horizontal: 25),
-                            child: Text(
-                              "Done",
-                              style: TextStyle(fontSize: 20, color: blue),
-                            ),
-                          )),
-                    ),
-                ],
-              ),
-            )),
         if (isFrameShow &&
             capturedImage == null &&
             showText() == 'Add Manually')
           Positioned(
-              top: Helper.getHeight(context) * 0.25,
-              right: (screenWidth - responsiveButtonWidth) / 3,
-              width: responsiveButtonWidth * 0.5,
-              height: responsiveButtonHeight,
-              child: IconButton(
-                  onPressed: () {
-                    setState(() {
-                      isFrameShow = false;
-                    });
-                  },
-                  icon: const Icon(
-                    Icons.clear,
-                    color: Colors.red,
-                    size: 22,
-                  ))),
+            bottom: responsiveContainerBottomMargin + responsiveContainerHeight - 16,
+            left: (screenWidth + responsiveContainerWidth) / 2 - 20,
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  isFrameShow = false;
+                });
+              },
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: const BoxDecoration(
+                  color: Colors.black87,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.close,
+                  color: Colors.red,
+                  size: 20,
+                ),
+              ),
+            ),
+          ),
         Positioned(
-            top: 25,
-            right: 25,
+          bottom: MediaQuery.of(context).padding.bottom + 16,
+          left: 16,
+          right: 16,
+          child: Row(
+            children: [
+              Expanded(
+                flex: (capturedImage != null || isShowButton) ? 3 : 1,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    bool? result = await _showDialog(widget.currentRow ?? '');
+                    if (result == true) {
+                      setState(() {
+                        isShowButton = true;
+                      });
+                    } else {
+                      setState(() {
+                        isShowButton = false;
+                      });
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 12, horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  child: Text(
+                    showText(),
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: showText() == 'Add Manually' ? blue : Colors.red,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: (capturedImage != null || isShowButton) ? 2 : 1,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 12, horizontal: 8),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: capturedImage == null
+                      ? _captureAndDetectLicensePlate
+                      : _resetCamera,
+                  child: Text(
+                    capturedImage == null ? "Capture" : "Retake",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: blue,
+                    ),
+                  ),
+                ),
+              ),
+              if (capturedImage != null || isShowButton) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      String id = const Uuid().v4();
+
+                      bool isImage = capturedImage != null;
+                      // Get the license plate and format it
+                      String licensePlate = facilityController
+                          .controllerLPN.text
+                          .trim()
+                          .toUpperCase();
+                      if (!isFrameShow && licensePlate.isEmpty) {
+                        Get.snackbar(
+                          backgroundColor: Colors.white,
+                          'Missing Information',
+                          'Please add LP No and State',
+                        );
+                        return;
+                      }
+                      // Ensure a valid license plate or image is provided
+                      if (licensePlate.isEmpty && !isImage) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text(
+                                  "Please enter a license plate or capture an image.")),
+                        );
+                        return;
+                      }
+                      if (widget.isEdit == true) {
+                        try {
+                          setState(() {
+                            if (licensePlate != '' &&
+                                myCapturedImage?.path == null) {
+                              widget.rowList![widget.index!]
+                                  ["vehicle-data-plate"] = licensePlate;
+                              widget.rowList![widget.index!]["state"] =
+                                  facilityController.selectedState;
+                            } else if (myCapturedImage?.path != null &&
+                                licensePlate == '') {
+                              widget.rowList![widget.index!]
+                                      ["full-vehicle-image"] =
+                                  myCapturedImage?.path;
+                              widget.rowList![widget.index!]
+                                      ["vehicle-data-cropImage"] =
+                                  isFrameShow
+                                      ? croppedImageFile?.path
+                                      : '';
+                              widget.rowList![widget.index!]["isFrame"] =
+                                  isFrameShow;
+                            } else {
+                              widget.rowList![widget.index!]
+                                  ["vehicle-data-plate"] = licensePlate;
+                              widget.rowList![widget.index!]["state"] =
+                                  facilityController.selectedState;
+                              widget.rowList![widget.index!]
+                                      ["full-vehicle-image"] =
+                                  myCapturedImage?.path;
+                              widget.rowList![widget.index!]
+                                      ["vehicle-data-cropImage"] =
+                                  isFrameShow
+                                      ? croppedImageFile?.path
+                                      : '';
+                              widget.rowList![widget.index!]["isFrame"] =
+                                  isFrameShow;
+                            }
+                          });
+                          if (myCapturedImage?.path != null &&
+                              licensePlate == '') {
+                            facilityController.saveUpdatedVehicleData(
+                                vehicleImage: myCapturedImage?.path,
+                                vehicleCroppedImage:
+                                    croppedImageFile?.path,
+                                id: widget.rowId);
+                          } else if (licensePlate != '' &&
+                              myCapturedImage?.path == null) {
+                            facilityController.saveUpdatedVehicleData(
+                                plateNumber: licensePlate,
+                                state: facilityController.selectedState,
+                                id: widget.rowId);
+                          } else {
+                            facilityController.saveUpdatedVehicleData(
+                                vehicleImage: myCapturedImage?.path,
+                                plateNumber: licensePlate,
+                                state: facilityController.selectedState,
+                                vehicleCroppedImage:
+                                    croppedImageFile?.path,
+                                id: widget.rowId);
+                          }
+
+                          Navigator.pop(context);
+                          setState(() {});
+                        } catch (e, stackTrace) {
+                          debugPrint(
+                              "Error: $e\nStackTrace: $stackTrace");
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text(
+                                    "Something went wrong. Please try again.")),
+                          );
+                        }
+                      } else {
+                        try {
+                          // Create vehicle data record
+                          facilityController.createVehicleData(
+                            plateImage: isImage && isFrameShow
+                                ? croppedImageFile?.path ?? ''
+                                : '',
+                            plateNumber: licensePlate,
+                            vehicleImage: isImage
+                                ? myCapturedImage?.path ?? ''
+                                : '',
+                            state: licensePlate.isNotEmpty
+                                ? facilityController.selectedState
+                                : "",
+                            licensePlateCoordinates:
+                                isImage && isFrameShow
+                                    ? licensePlateCoordinates
+                                    : null,
+                            timeStamp:
+                                DateTime.now().toUtc().toIso8601String(),
+                            id: id,
+                          );
+
+                          Navigator.pop(context);
+                        } catch (e, stackTrace) {
+                          debugPrint(
+                              "Error: $e\nStackTrace: $stackTrace");
+
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                                content: Text(
+                                    "Something went wrong. Please try again.")),
+                          );
+                        }
+                      }
+                      isShowButton = false;
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: blue,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 12, horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text(
+                      "Done",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Positioned(
+          top: MediaQuery.of(context).padding.top + 10,
+          right: 16,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.black45,
+              shape: BoxShape.circle,
+            ),
             child: IconButton(
-                onPressed: () {
-                  showLogoutDialog(context);
-                },
-                icon: const Icon(
-                  Icons.clear,
-                  color: Colors.white,
-                  size: 25,
-                ))),
+              onPressed: () {
+                showLogoutDialog(context);
+              },
+              icon: const Icon(
+                Icons.close,
+                color: Colors.white,
+                size: 24,
+              ),
+            ),
+          ),
+        ),
       ]),
     );
   }
 
-  Future<bool?> _showDialog(String row, RowData rowData) {
+  Future<bool?> _showDialog(String row) {
     String? errorText; // Error message variable
     String? stateErrorText; // Error message variable
 
@@ -575,7 +508,9 @@ class CameraScreenState extends State<CameraScreen> {
       facilityController.controllerLPN.text =
           widget.rowList![widget.index!]["vehicle-data-plate"];
       facilityController.selectedState =
-      widget.rowList![widget.index!]["state"].toString().isNotEmpty ?  widget.rowList![widget.index!]["state"] : facilityController.selectedState;
+          widget.rowList![widget.index!]["state"].toString().isNotEmpty
+              ? widget.rowList![widget.index!]["state"]
+              : facilityController.selectedState;
     } else {
       facilityController.controllerLPN.text;
     }

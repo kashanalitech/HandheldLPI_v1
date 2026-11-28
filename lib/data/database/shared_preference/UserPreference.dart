@@ -8,6 +8,7 @@ class UserPreference {
   static const String keyToken = "token";
   static const String keyIsLoggedIn = "is_logged_in";
   static const String keyBaseUrl = "key_base_url";
+  static const String keyTenantId = "key_tenant_id";
 
   // Save a string value
   static Future<bool> saveString(String key, String value) async {
@@ -55,12 +56,13 @@ class UserPreference {
     }
   }
 
-  // Clear all shared preferences data
+  // Clear user auth session data while preserving persistent configurations and scans
   static Future<bool> clearData() async {
     try {
       SharedPreferences sp = await SharedPreferences.getInstance();
-      await sp.clear();
-      saveString(keyBaseUrl, ApiService.baseUrl);
+      await sp.remove(keyToken);
+      await sp.remove('accessToken');
+      await sp.setBool(keyIsLoggedIn, false);
       return true;
     } catch (e) {
       print('Error clearing data: $e');

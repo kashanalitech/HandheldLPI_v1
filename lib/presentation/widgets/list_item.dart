@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/Helper.dart';
 import '../../theme/colors.dart';
 
 class ListItem extends StatefulWidget {
@@ -21,40 +20,60 @@ class _ListItemState extends State<ListItem> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: EdgeInsets.symmetric(horizontal:  Helper.getWidth(context) *0.01
-          ,vertical: Helper.getHeight(context)  *0.01),
-      padding: EdgeInsets.symmetric(horizontal:  Helper.getWidth(context)*0.015
-          ,vertical: Helper.getHeight(context) * 0.02),
+      margin: const EdgeInsets.all(6),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        border: Border.all(color: blue),
-        borderRadius: BorderRadius.circular(15),
-        color: widget.color??Colors.white,
+        border: Border.all(color: blue.withOpacity(0.5)),
+        borderRadius: BorderRadius.circular(14),
+        color: widget.color ?? Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        // crossAxisAlignment :widget.description == null || widget.levels == null ?
-        crossAxisAlignment :widget.levels == null ?
-        CrossAxisAlignment.center :CrossAxisAlignment.start ,
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Padding(padding: EdgeInsets.symmetric(vertical: Helper.getHeight(context) *0.00001),),
-
-          Text(
-            widget.name!,
-            style:  widget.textStyle ?? Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.black),
+          Icon(
+            Icons.business_outlined,
+            color: blue,
+            size: 28,
           ),
-          Padding(padding: EdgeInsets.symmetric(vertical: 5)),
-          // if (widget.description != null)
-          //   Text(
-          //     widget.description!,
-          //     style: Theme.of(context).textTheme.bodyMedium,
-          //   ),
-          if (widget.levels != null)
-            Text(
-              widget.levels!,
-              style: Theme.of(context).textTheme.bodyLarge,
+          const SizedBox(height: 8),
+          Text(
+            widget.name ?? '',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: widget.textStyle ??
+                Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: Colors.black87,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+          ),
+          if (widget.levels != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: blue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                widget.levels!,
+                style: TextStyle(
+                  color: blue,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
             ),
-          Padding(padding: EdgeInsets.symmetric(vertical: Helper.getHeight(context) *0.009),),
-
+          ],
         ],
       ),
     );

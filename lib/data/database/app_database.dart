@@ -10,7 +10,7 @@ import 'dao/ScanObjectDao.dart';
 import 'dao/user_dao.dart';
 part 'app_database.g.dart';
 
-@Database(version: 2, entities: [UserEntity,ParkingConfigModel,ScanObject])
+@Database(version: 3, entities: [UserEntity, ParkingConfigModel, ScanObject])
 abstract class AppDatabase extends FloorDatabase {
   UserDao get userDao;
   ParkingDao get parkingDao;

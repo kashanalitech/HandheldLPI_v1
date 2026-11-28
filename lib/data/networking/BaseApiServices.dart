@@ -1,4 +1,4 @@
-import 'package:http/http.dart' as http;
+  import 'package:http/http.dart' as http;
 
 import '../models/parking_config_model.dart';
 
@@ -8,6 +8,7 @@ abstract class BaseApiServices {
   Future<dynamic> postApi(dynamic data, String url);
 
   Future<dynamic> authenticate(String email, String password, int tenantId);
+  Future<String> login(String email, String password, {int? tenantId});
   Future<List<ParkingConfigModel>> fetchParkingConfig();
 
   Future<List<ParkingConfigModel>> fetchParkingConfigModel(String id);

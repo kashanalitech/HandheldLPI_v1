@@ -25,15 +25,22 @@ class AuthController extends GetxController {
     isLoading.value = true;
     errorMessage.value = '';
 
+    final email = emailController.value.text.trim();
+    final password = passwordController.value.text;
+
     authRepository
-        .login(emailController.value.text, passwordController.value.text)
+        .login(email, password)
         .then((value) {
       clearAllDataAndNavigate();
     }).onError((error, stackTrace) {
       isLoading.value = false;
-      errorMessage.value = error.toString().split("error_Exception:").last;
-      print("API Error: $error");
-      print(error.toString());
+      final rawError = error.toString();
+      final cleanMessage = rawError
+          .replaceFirst(RegExp(r'^Exception:\s*'), '')
+          .replaceFirst(RegExp(r'^error_Exception:\s*'), '')
+          .replaceFirst(RegExp(r'^error_\s*'), '');
+      errorMessage.value = cleanMessage;
+      debugPrint("Login API Error: $error");
     });
   }
 
@@ -41,11 +48,10 @@ class AuthController extends GetxController {
     isLoading.value = false;
     try {
       parkingConfigRepository.logoutParkingConfigs();
-      _scanObjectRepository.logoutScanObject();
       Get.delete<AuthController>();
       Get.offNamed(FacilityScreen.id);
     } catch (error) {
-      print('Error clearing data: $error');
+      print('Error preparing data: $error');
       errorMessage.value = error.toString();
     }
   }
