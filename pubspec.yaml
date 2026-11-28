@@ -58,7 +58,12 @@ dependencies:
   flutter_svg: ^2.0.10+1
   http: ^1.2.2
   sqflite: ^2.3.3+1
-
+  google_mlkit_text_recognition: 0.16.0
+  geolocator: ^14.0.2
+  permission_handler: ^11.3.1
+  flutter_dotenv: ^5.2.1
+  flutter_image_compress: ^2.5.1
+  http_parser: ^4.1.2
 dev_dependencies:
   floor_generator: ^1.4.2
   build_runner: ^2.1.2
@@ -84,6 +89,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
+    - .env
     - assets/
     - assets/images/
 

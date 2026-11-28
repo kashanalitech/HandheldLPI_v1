@@ -2,7 +2,7 @@
 //
 // class CustomDialog extends StatelessWidget {
 //   final Widget content;
-//   // final Widget actions;
+//   // final Widget actions
 //   final Color backgroundColor;
 //   // final String rightButtonText;
 //   // final VoidCallback onLeftButtonPressed;
